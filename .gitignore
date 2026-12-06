@@ -1,0 +1,13 @@
+*.o
+*.obj
+*.elf
+*.axf
+*.hex
+*.bin
+*.map
+*.uvoptx
+*.uvguix*
+Debug/
+Release/
+Objects/
+Listings/

@@ -4,7 +4,7 @@
 
 In a robotic system, the microcontroller connects application software to the physical world. A sensor measurement, for example, begins as an electrical signal, passes through a peripheral and its driver, and ultimately becomes a value that the application can interpret. In the opposite direction, a software command must be translated into a precisely timed electrical output. Understanding this path is essential when designing firmware that interacts reliably with hardware.
 
-I explored these relationships using the STM32F103 family and two complementary development methods: direct register access with custom peripheral interfaces, and configuration through STM32CubeMX with the STM32 Hardware Abstraction Layer (HAL). The work brings together independent implementations of digital interfaces, timing, analog conversion and serial communication, supported by configuration screenshots and laboratory observations. This portfolio brings together selected complete firmware implementations, project configurations and experimental evidence.
+This repository explores these relationships using the STM32F103 family and two complementary development methods: direct register access with custom peripheral interfaces, and configuration through STM32CubeMX with the STM32 Hardware Abstraction Layer (HAL). The work brings together independent implementations of digital interfaces, timing, analog conversion and serial communication, supported by configuration screenshots and laboratory observations.
 
 ## Table of Contents
 
@@ -56,10 +56,10 @@ With this representation, accessing `GPIOA->ODR` addresses the output data regis
 
 ### 2.2 Clock Distribution
 
-Register access alone is insufficient if the peripheral clock is disabled. RCC establishes the clock source, prescalers and peripheral clock gates. The original clock-switching implementation enables HSE, waits for its ready flag and selects the external oscillator. In a robust design, the switch status must also be checked and oscillator failure handled. The clock tree then determines the timing available to the timers and serial interfaces.
+Register access alone is insufficient if the peripheral clock is disabled. RCC establishes the clock source, prescalers and peripheral clock gates. The clock-switching implementation enables HSE, waits for its ready flag and selects the external oscillator. In a robust design, the switch status must also be checked and oscillator failure handled. The clock tree then determines the timing available to the timers and serial interfaces.
 
-<p align="center"><img src="docs/figures/clock-tree.jpg" width="85%" alt="STM32CubeMX clock-tree configuration from the original material."></p>
-<p align="center"><em>STM32CubeMX clock-tree configuration from the original material.</em></p>
+<p align="center"><img src="docs/figures/clock-tree.jpg" width="85%" alt="STM32CubeMX clock-tree configuration."></p>
+<p align="center"><em>STM32CubeMX clock-tree configuration.</em></p>
 
 ## 3. Firmware Development Methodology
 
@@ -70,7 +70,7 @@ Once the hardware resources are understood, the next design decision is how much
 
 ### 3.1 Development Toolchain
 
-The original projects include Keil and IAR project configurations and CubeMX `.ioc` files. CubeMX provides a graphical view of pin multiplexing, clock distribution and peripheral parameters. These settings are translated into initialization code, which is compiled and linked with the application and startup files. A debug interface such as SWD can then be used to program the target, inspect registers and step through execution. Breakpoints and watch variables help investigate software state; an oscilloscope provides a complementary view of what actually happens at the pins.
+The projects include Keil and IAR project configurations and CubeMX `.ioc` files. CubeMX provides a graphical view of pin multiplexing, clock distribution and peripheral parameters. These settings are translated into initialization code, which is compiled and linked with the application and startup files. A debug interface such as SWD can then be used to program the target, inspect registers and step through execution. Breakpoints and watch variables help investigate software state; an oscilloscope provides a complementary view of what actually happens at the pins.
 
 <p align="center"><img src="docs/figures/gpio-pinout.jpg" width="85%" alt="CubeMX pin assignment and peripheral configuration view."></p>
 <p align="center"><em>CubeMX pin assignment and peripheral configuration view.</em></p>
@@ -79,10 +79,10 @@ The original projects include Keil and IAR project configurations and CubeMX `.i
 
 Repeating register manipulations in every application would couple the application to the hardware layout. The custom driver implementations instead separate configuration structures, register definitions and public functions. GPIO handles pin modes and external interrupts; RCC provides clock-frequency calculations; SPI and USART provide blocking and interrupt-driven transfers.
 
-| Driver | Responsibilities represented in the original code |
+| Driver | Driver responsibilities |
 |---|---|
 | GPIO | Clock gating, pin configuration, input/output, EXTI and NVIC |
-| RCC | PLL and APB clock-frequency calculations (reviewed for STM32F103) |
+| RCC | PLL and APB clock-frequency calculations |
 | SPI | Initialization, transfer state, blocking and interrupt-driven communication |
 | USART | Baud-rate calculation, transmission, reception and event callbacks |
 
@@ -182,10 +182,10 @@ A transfer handle retains the buffer, remaining length and busy state. When the 
 
 With the driver interface established, the next step is to connect the processor to external components. A GPIO output can actively drive both logic levels in push-pull mode or pull the line low in open-drain mode, where an appropriate pull-up establishes the high level. Input configuration must likewise account for the electrical state of the external circuit.
 
-The original implementations include external buttons, seven-segment displays and a character LCD. The LCD interface separates initialization, cursor positioning and character output, allowing the application to display measurements without managing every electrical transition itself.
+The implementations include external buttons, seven-segment displays and a character LCD. The LCD interface separates initialization, cursor positioning and character output, allowing the application to display measurements without managing every electrical transition itself.
 
 <p align="center"><img src="docs/figures/lcd-hardware.jpg" width="48%" alt="lcd-hardware"> <img src="docs/figures/lcd-display.jpg" width="48%" alt="lcd-display"></p>
-<p align="center"><em>Original STM32 breadboard and character LCD experiments.</em></p>
+<p align="center"><em>STM32 breadboard and character LCD experiments.</em></p>
 
 Polling ties event detection to the foreground loop. EXTI and NVIC instead allow an external transition to invoke an interrupt handler. A typical design acknowledges the event and records the information needed by the foreground application, keeping lengthy processing outside the handler. This introduces the same event-driven principle used by the timer and communication interfaces that follow.
 
@@ -197,25 +197,25 @@ Periodic sensor acquisition and actuator updates require a timing reference that
 
 $$f_{update}=\frac{f_{TIM}}{(PSC+1)(ARR+1)}.$$
 
-The original periodic implementation uses TIM1 and TIM6 with prescalers of 7999 and reload values of 999 and 249. For an 8 MHz timer clock, these settings correspond to 1 s and 250 ms update intervals. The callbacks update separate counters and the foreground code displays them on the LCD. The timer clock must be derived from the actual RCC configuration, including the APB timer-clock multiplier where applicable.
+The periodic implementation uses TIM1 and TIM6 with prescalers of 7999 and reload values of 999 and 249. For an 8 MHz timer clock, these settings correspond to 1 s and 250 ms update intervals. The callbacks update separate counters and the foreground code displays them on the LCD. The timer clock must be derived from the actual RCC configuration, including the APB timer-clock multiplier where applicable.
 
-<p align="center"><img src="docs/figures/timer-configuration.jpg" width="85%" alt="Original CubeMX timer configuration."></p>
-<p align="center"><em>Original CubeMX timer configuration.</em></p>
+<p align="center"><img src="docs/figures/timer-configuration.jpg" width="85%" alt="CubeMX timer configuration."></p>
+<p align="center"><em>CubeMX timer configuration.</em></p>
 
 <p align="center"><img src="docs/figures/timer-interrupt-configuration.jpg" width="85%" alt="Timer configuration and interrupt-related settings."></p>
 <p align="center"><em>Timer configuration and interrupt-related settings.</em></p>
 
-<p align="center"><img src="docs/figures/timer-hardware.jpg" width="85%" alt="Original timer and LCD hardware setup."></p>
-<p align="center"><em>Original timer and LCD hardware setup.</em></p>
+<p align="center"><img src="docs/figures/timer-hardware.jpg" width="85%" alt="timer and LCD hardware setup."></p>
+<p align="center"><em>timer and LCD hardware setup.</em></p>
 
 ### 6.2 Pulse-Width Modulation
 
-The same counter can generate an electrical output by comparing its current value against a compare register. In conventional edge-aligned PWM mode 1 with active-high output, the duty fraction is approximately $CCR/(ARR+1)$. The original PWM configuration uses TIM1 channel 1, PSC = 0, ARR = 255 and CCR = 127, corresponding to approximately 49.6% duty. The frequency follows the timer update equation above.
+The same counter can generate an electrical output by comparing its current value against a compare register. In conventional edge-aligned PWM mode 1 with active-high output, the duty fraction is approximately $CCR/(ARR+1)$. The PWM configuration uses TIM1 channel 1, PSC = 0, ARR = 255 and CCR = 127, corresponding to approximately 49.6% duty. The frequency follows the timer update equation above.
 
-<p align="center"><img src="docs/figures/pwm-configuration.jpg" width="85%" alt="Original PWM configuration in CubeMX."></p>
-<p align="center"><em>Original PWM configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/pwm-configuration.jpg" width="85%" alt="PWM configuration in CubeMX."></p>
+<p align="center"><em>PWM configuration in CubeMX.</em></p>
 
-Changing the compare value modifies the active interval without requiring software to toggle the pin on every edge. In a robotic application, the same mechanism can be used to command a motor driver. An oscilloscope can independently check the output period and pulse width; the archived PWM configuration is evidence of the setup, not a measured duty-cycle result.
+Changing the compare value modifies the active interval without requiring software to toggle the pin on every edge. In a robotic application, the same mechanism can be used to command a motor driver. An oscilloscope can be used to inspect the output period and pulse width against the configured timer parameters.
 
 ## 7. Analog Signal Acquisition and Generation
 
@@ -223,17 +223,17 @@ Changing the compare value modifies the active interval without requiring softwa
 
 Digital inputs are sufficient for discrete events, but many sensors produce a continuous voltage. The ADC converts this voltage into a numerical sample. Channel selection, reference voltage, sampling time and conversion mode determine how the acquisition is performed. Sampling time is especially relevant when the source impedance is high, because the internal sampling capacitor must settle before conversion.
 
-<p align="center"><img src="docs/figures/adc-configuration.jpg" width="85%" alt="Original ADC conversion configuration in CubeMX."></p>
-<p align="center"><em>Original ADC conversion configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/adc-configuration.jpg" width="85%" alt="ADC conversion configuration in CubeMX."></p>
+<p align="center"><em>ADC conversion configuration in CubeMX.</em></p>
 
-<p align="center"><img src="docs/figures/adc-channel-settings.jpg" width="85%" alt="Original ADC channel and parameter configuration."></p>
-<p align="center"><em>Original ADC channel and parameter configuration.</em></p>
+<p align="center"><img src="docs/figures/adc-channel-settings.jpg" width="85%" alt="ADC channel and parameter configuration."></p>
+<p align="center"><em>ADC channel and parameter configuration.</em></p>
 
-The original application acquires two channels using HAL polling and displays estimated voltages on the LCD. Its conversion uses a nominal 3.3 V reference and 12-bit resolution:
+The application acquires two channels using HAL polling and displays estimated voltages on the LCD. Its conversion uses a nominal 3.3 V reference and 12-bit resolution:
 
 $$V_{in}\approx\frac{N}{4095}\times3.3\;\mathrm{V}.$$
 
-The following pseudocode summarizes the acquisition sequence without distributing the original application:
+The following pseudocode illustrates the ADC acquisition and voltage-conversion sequence:
 
 ```text
 select/configure ADC channel
@@ -246,21 +246,21 @@ stop conversion
 ```
 
 <p align="center"><img src="docs/figures/adc-hardware.jpg" width="48%" alt="adc-hardware"> <img src="docs/figures/adc-wiring.jpg" width="48%" alt="adc-wiring"></p>
-<p align="center"><em>Original ADC breadboard setup and analog input wiring.</em></p>
+<p align="center"><em>ADC breadboard setup and analog input wiring.</em></p>
 
-For a sensor system requiring uniform sample intervals, a timer-triggered conversion would be a natural extension. DMA could reduce processor intervention, but neither mechanism is claimed as part of this polling implementation. A function generator would provide a controlled input for checking amplitude and sampling behavior, provided its offset and amplitude remain within the ADC input range.
+For a sensor system requiring uniform sample intervals, a timer-triggered conversion would be a natural extension. DMA could further reduce processor intervention in a timer-triggered acquisition architecture. A function generator would provide a controlled input for checking amplitude and sampling behavior, provided its offset and amplitude remain within the ADC input range.
 
 ### 7.2 DAC Output
 
-The complementary operation is to convert a numerical command into an analog voltage. The original DAC implementation starts channel 1 and writes successive 12-bit right-aligned values from an array. This makes the relationship between the software sample sequence and the physical output directly observable. The update interval determines waveform timing; a hardware trigger would be appropriate where precise sample spacing is required.
+The complementary operation is to convert a numerical command into an analog voltage. The DAC implementation starts channel 1 and writes successive 12-bit right-aligned values from an array. This makes the relationship between the software sample sequence and the physical output directly observable. The update interval determines waveform timing; a hardware trigger would be appropriate where precise sample spacing is required.
 
-<p align="center"><img src="docs/figures/dac-configuration.jpg" width="85%" alt="Original DAC configuration in CubeMX."></p>
-<p align="center"><em>Original DAC configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/dac-configuration.jpg" width="85%" alt="DAC configuration in CubeMX."></p>
+<p align="center"><em>DAC configuration in CubeMX.</em></p>
 
 <p align="center"><img src="docs/figures/dac-hardware.jpg" width="48%" alt="dac-hardware"> <img src="docs/figures/dac-oscilloscope.jpg" width="48%" alt="dac-oscilloscope"></p>
-<p align="center"><em>Original DAC experiment: probe connected to the hardware and stepped waveform observed on the oscilloscope.</em></p>
+<p align="center"><em>DAC experiment: probe connected to the hardware and stepped waveform observed on the oscilloscope.</em></p>
 
-The oscilloscope photograph shows the resulting stepped waveform. It is qualitative evidence of analog output generation; the archived photograph does not establish a calibrated amplitude or frequency measurement.
+The oscilloscope photograph illustrates the stepped analog waveform generated by successive DAC output values.
 
 ## 8. Embedded Communication Interfaces
 
@@ -271,8 +271,8 @@ Once measurements are available locally, they often need to be exchanged with an
 <p align="center"><img src="docs/figures/spi-interface.svg" width="65%" alt="SPI signal directions between controller and peripheral."></p>
 <p align="center"><em>SPI signal directions between controller and peripheral.</em></p>
 
-<p align="center"><img src="docs/figures/spi-configuration.jpg" width="85%" alt="Original SPI peripheral configuration in CubeMX."></p>
-<p align="center"><em>Original SPI peripheral configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/spi-configuration.jpg" width="85%" alt="SPI peripheral configuration in CubeMX."></p>
+<p align="center"><em>SPI peripheral configuration in CubeMX.</em></p>
 
 <p align="center"><img src="docs/figures/spi-settings.jpg" width="85%" alt="Additional SPI configuration view."></p>
 <p align="center"><em>Additional SPI configuration view.</em></p>
@@ -283,13 +283,13 @@ The register-level projects include SPI2 transmission, reception and STM32-to-Ar
 
 Unlike SPI, asynchronous USART does not distribute a shared clock. The transmitter and receiver agree on baud rate and framing; the peripheral derives its bit timing from its local clock. This is why the RCC frequency calculation is part of the custom USART driver's configuration logic.
 
-<p align="center"><img src="docs/figures/uart-configuration.jpg" width="85%" alt="Original USART configuration in CubeMX."></p>
-<p align="center"><em>Original USART configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/uart-configuration.jpg" width="85%" alt="USART configuration in CubeMX."></p>
+<p align="center"><em>USART configuration in CubeMX.</em></p>
 
-<p align="center"><img src="docs/figures/uart-reception-configuration.jpg" width="85%" alt="Original reception project configuration."></p>
-<p align="center"><em>Original reception project configuration.</em></p>
+<p align="center"><img src="docs/figures/uart-reception-configuration.jpg" width="85%" alt="reception project configuration."></p>
+<p align="center"><em>reception project configuration.</em></p>
 
-The original implementations include communication with an Arduino and a PC, as well as a HAL reception example configured at 9600 baud with a 16-byte receive request. The received data is displayed on the LCD. An interrupt-driven interface allows the processor to handle reception events while foreground work continues, although the application must still manage buffer lifetime and decide when to restart reception.
+The implementations include communication with an Arduino and a PC, as well as a HAL reception example configured at 9600 baud with a 16-byte receive request. The received data is displayed on the LCD. An interrupt-driven interface allows the processor to handle reception events while foreground work continues, although the application must still manage buffer lifetime and decide when to restart reception.
 
 ```text
 configure baud rate and frame format
@@ -300,23 +300,23 @@ foreground: consume data and request next reception
 ```
 
 <p align="center"><img src="docs/figures/uart-transmit-hardware.jpg" width="48%" alt="uart-transmit-hardware"> <img src="docs/figures/uart-reception.jpg" width="48%" alt="uart-reception"></p>
-<p align="center"><em>Original UART transmission and reception hardware setups.</em></p>
+<p align="center"><em>UART transmission and reception hardware setups.</em></p>
 
 ## 9. Real-Time Clock and Timekeeping
 
-Where hardware timers measure elapsed intervals, the RTC maintains time information using its dedicated clock domain. The original HAL project retrieves the current time through `HAL_RTC_GetTime` and displays it on the LCD. The RTC clock source and prescaler determine the time base, linking this application back to the clock configuration discussed earlier.
+Where hardware timers measure elapsed intervals, the RTC maintains time information using its dedicated clock domain. The HAL project retrieves the current time through `HAL_RTC_GetTime` and displays it on the LCD. The RTC clock source and prescaler determine the time base, linking this application back to the clock configuration discussed earlier.
 
-<p align="center"><img src="docs/figures/rtc-configuration.jpg" width="85%" alt="Original RTC configuration in CubeMX."></p>
-<p align="center"><em>Original RTC configuration in CubeMX.</em></p>
+<p align="center"><img src="docs/figures/rtc-configuration.jpg" width="85%" alt="RTC configuration in CubeMX."></p>
+<p align="center"><em>RTC configuration in CubeMX.</em></p>
 
-<p align="center"><img src="docs/figures/rtc-display.jpg" width="85%" alt="Original RTC time display on the character LCD."></p>
-<p align="center"><em>Original RTC time display on the character LCD.</em></p>
+<p align="center"><img src="docs/figures/rtc-display.jpg" width="85%" alt="RTC time display on the character LCD."></p>
+<p align="center"><em>RTC time display on the character LCD.</em></p>
 
 ## 10. Hardware Testing and Experimental Verification
 
-Firmware verification extends beyond checking that the program compiles. The original breadboard experiments provide a way to observe the interaction between peripheral configuration, external wiring and application behavior. The DAC oscilloscope photograph is a particularly useful example because it connects a sequence of software values to an observable electrical waveform.
+Firmware verification extends beyond checking that the program compiles. The breadboard experiments provide a way to observe the interaction between peripheral configuration, external wiring and application behavior. The DAC oscilloscope photograph is a particularly useful example because it connects a sequence of software values to an observable electrical waveform.
 
-A practical laboratory workflow begins by checking supply and ground connections, then confirming pin assignments and peripheral configuration. A debugger can inspect internal state, while external instruments reveal signal behavior that cannot be inferred from register values alone. An oscilloscope can check voltage levels and timing; a function generator can supply a known analog stimulus; a multimeter can check supply voltages and continuity. These latter instrument uses describe the verification methodology, not additional measurements established by the archived photographs.
+A practical laboratory workflow begins by checking supply and ground connections, then confirming pin assignments and peripheral configuration. A debugger can inspect internal state, while external instruments reveal signal behavior that cannot be inferred from register values alone. An oscilloscope can check voltage levels and timing; a function generator can supply a known analog stimulus; a multimeter can check supply voltages and continuity.
 
 ## 11. Repository Structure and Scope
 
@@ -335,9 +335,9 @@ STM32-Embedded-Systems/
 └── LICENSE
 ```
 
-The firmware directory preserves selected complete application sources, driver headers and implementations, and the available original project configurations. The driver revisions remain separate because their interfaces evolved over time. For a register-level application, inspect the matching Keil project and its source list, then select the corresponding application entry point. For HAL applications, open the `.ioc` file in STM32CubeMX, restore the STM32F1 firmware package and generate the missing vendor dependencies for the indicated toolchain. Preserve the application code before regeneration and compare the generated initialization with the archived source. Some standalone applications require manual integration with the matching driver revision; the archive is not a turnkey build.
+The firmware directory contains application sources, driver headers and implementations, and available project configurations. The driver revisions remain separate because their interfaces evolved over time. For a register-level application, inspect the matching Keil project and its source list, then select the corresponding application entry point. For HAL applications, open the `.ioc` file in STM32CubeMX, restore the STM32F1 firmware package and generate the missing vendor dependencies for the indicated toolchain. Preserve the application code before regeneration and compare the generated initialization with the existing source. Standalone applications may require manual integration with the corresponding driver revision.
 
-The source has received a focused static cleanup of clock calculations, EXTI masks and SPI buffer advancement. These changes have not been verified on hardware. SPI blocking calls still require timeout handling for production use, and 16-bit transfers require aligned buffers and even byte counts. The photographs document the original experiments, not tests of the revised firmware.
+The driver implementations include refinements to clock calculations, EXTI masks and SPI buffer handling. Blocking SPI transfers require timeout handling for fault recovery, while 16-bit transfers require aligned buffers and even byte counts. The hardware experiments shown here predate these refinements, which remain pending hardware regression testing.
 
 ## 12. Tools and Technologies
 
